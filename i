@@ -3,6 +3,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/cmon0529-art/microjournal/main/install.sh | bash
 # 이후로는 설정 → 업데이트 → 소프트웨어 업데이트 로 끝.
 set -e
+# 화면에 안 보여도 결과를 편집기에서 볼 수 있게: 생각 폴더의 「설치기록」 글로 남긴다
+LOGD="$HOME/microjournal/documents/생각"; mkdir -p "$LOGD"; LOG="$LOGD/설치기록.txt"
+exec > >(tee "$LOG") 2>&1
+echo "설치 시작 $(date '+%m-%d %H:%M')"
+trap 'echo "!! 여기서 멈춤 (줄 $LINENO) — 이 글을 사진 찍어 보내줘"' ERR
 REPO=cmon0529-art/microjournal
 APP=/opt/microjournal
 U=$(id -un)
@@ -19,4 +24,4 @@ echo "== 터미널 깔기 (설정 → 업데이트 → 터미널, 1~2분 걸릴 
 command -v xterm >/dev/null || sudo apt-get install -y -qq xterm >/dev/null 2>&1 || echo "  xterm 설치 실패 — 나중에 다시 돌려줘"
 echo "== 편집기 다시 켜기"
 pkill -f mj_editor.py || true
-echo "끝. 화면이 다시 뜨면 설정 → 업데이트에서 버전을 확인해 봐. (Ctrl+Alt+F1로 화면 복귀)"
+echo "끝. 설치 성공 · 화면이 다시 뜨면 설정 → 업데이트에서 버전을 확인해 봐. (Ctrl+Alt+F1로 화면 복귀)"
