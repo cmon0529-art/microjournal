@@ -1,8 +1,8 @@
 {
- "version": "2026.12.09-2",
- "notes": "설정 → 업데이트 → 터미널 추가",
+ "version": "2026.12.09-3",
+ "notes": "문장부호 자동 (... → …, -- → —)",
  "files": {
-  "mj_editor.py": "2dac6be4eab6392ea2951cbc7cbc87262c50e219db70136d27bfdd24c3fefa89",
+  "mj_editor.py": "9d09d5aa3af21b8931c99a4b9a42f5eeae7bd7941435ee3d9c2e29dfe6b5ff91",
   "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
   "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
   "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",

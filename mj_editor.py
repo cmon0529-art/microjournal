@@ -3981,6 +3981,11 @@ class Editor(Gtk.ApplicationWindow):
             self._apply_style()
             GLib.timeout_add_seconds(2, self._splash_refresh)
             self.show_menu("main")
+        elif action == "smartpunct":
+            self.cfg["smart_punct"] = not self.cfg.get("smart_punct", True)
+            save_json(CONFIG_PATH, self.cfg)
+            self.flash("문장부호 자동 " + ("켬" if self.cfg["smart_punct"] else "끔"))
+            self.show_menu("main")
         elif action == "focus":
             self.toggle_focus()
             self.show_menu("main")
@@ -4800,6 +4805,7 @@ class Editor(Gtk.ApplicationWindow):
             ("가져오기", f"{n_in}개" if n_in else "없음", "import"),
             ("새 폴더", "", "newfolder"),
             ("휴지통", f"{n_trash}개", "trash"),
+            ("문장부호 자동", "켬" if self.cfg.get("smart_punct", True) else "끔", "smartpunct"),
             ("잠금 비밀번호", "켬" if self.lock_enabled() else "끔", "lock")]))
         cols.append(("연결 · 기기", [("와이파이", self.wifi_label(), "wifi"),
                                   ("백업", self.backup_label().replace("마지막 ", ""), "backup"),
@@ -4827,6 +4833,7 @@ class Editor(Gtk.ApplicationWindow):
         "import": "가져오기 폴더나 USB에 넣은 글을 들여와.",
         "newfolder": "폴더를 하나 더 만들어.",
         "trash": "지운 글을 되살려.",
+        "smartpunct": "마침표 세 개(...)를 치면 말줄임표(…)로, 하이픈 두 개(--)를 치면 줄표(—)로 바꿔. Enter로 켜고 끄기.",
         "lock": "켤 때와 잠에서 깰 때 비밀번호를 물어.",
         "theme": "화면 색. Enter 누를 때마다 다음 색.",
         "fonts": "글꼴 고르기. 한글이 되는 글꼴만 보여.",
@@ -4980,7 +4987,7 @@ class Editor(Gtk.ApplicationWindow):
                     self.flash("한 번 더 Enter를 누르면 꺼져", 3)
                     return True
                 self._off_armed = 0
-            if cur["act"] in ("theme", "fontsize", "autosleep", "togglemode", "typewriter", "focus", "goal", "sprintlen", "colorlevel", "bglevel",
+            if cur["act"] in ("theme", "fontsize", "smartpunct", "autosleep", "togglemode", "typewriter", "focus", "goal", "sprintlen", "colorlevel", "bglevel",
                               "streakmin", "streakrest"):
                 self._do_action(cur["act"])      # 그 자리에서 바뀐다
             else:
@@ -5602,9 +5609,34 @@ class Editor(Gtk.ApplicationWindow):
         if "\n" in text and not self.loading and self.is_scenario() and not getattr(self, "_cache_timer", None):
             # 줄을 바꿀 때 인물·장소 목록을 갱신 (방금 처음 나온 인물도 바로 자동완성되게)
             self._cache_timer = GLib.timeout_add(200, self._cache_timeout)
+        if text in (".", "-") and not self.sc_busy and not self.loading and self.cfg.get("smart_punct", True):
+            GLib.idle_add(self._smart_punct, it.get_offset(), text)
         if text != "\t" or self.sc_busy or self.loading or not self.is_scenario():
             return
         GLib.idle_add(self._handle_typed_tab, it.get_offset(), self._tab_suggest)
+
+    SMART_PUNCT = {".": ("...", "…"), "-": ("--", "—")}
+
+    def _smart_punct(self, offset, ch):
+        """... → …, -- → — (외울 키 없이 한국어 문장부호). 설정 → 정리 → 문장부호 자동에서 끈다."""
+        pat, rep = self.SMART_PUNCT[ch]
+        if offset < len(pat) or self.buffer.get_property("cursor-position") != offset:
+            return False
+        a = self.buffer.get_iter_at_offset(offset - len(pat))
+        b = self.buffer.get_iter_at_offset(offset)
+        if self.buffer.get_text(a, b, True) != pat:
+            return False
+        if ch == "-" and offset > len(pat):      # ---(구분선)이나 숫자 사이 -- 는 그대로
+            c = self.buffer.get_iter_at_offset(offset - len(pat) - 1)
+            if self.buffer.get_text(c, a, True) in ("-", "—"):
+                return False
+        self.sc_busy = True
+        self.buffer.begin_user_action()
+        self.buffer.delete(a, b)
+        self.buffer.insert(self.buffer.get_iter_at_offset(offset - len(pat)), rep)
+        self.buffer.end_user_action()
+        self.sc_busy = False
+        return False
 
     def _cache_timeout(self):
         self._cache_timer = None
