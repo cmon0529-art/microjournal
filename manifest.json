@@ -1,8 +1,8 @@
 {
- "version": "2026.12.09-1",
- "notes": "맥 없이 업데이트 · 키보드 배열 바꾸기",
+ "version": "2026.12.09-2",
+ "notes": "설정 → 업데이트 → 터미널 추가",
  "files": {
-  "mj_editor.py": "2b45b73482414b23b61a8d3a0d9cd00f35114e85d6cf438f0cbdfed0c6acce3b",
+  "mj_editor.py": "2dac6be4eab6392ea2951cbc7cbc87262c50e219db70136d27bfdd24c3fefa89",
   "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
   "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
   "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",

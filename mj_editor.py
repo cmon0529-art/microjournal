@@ -4058,6 +4058,8 @@ class Editor(Gtk.ApplicationWindow):
             self.software_rollback()
         elif action == "keymap":
             self.show_menu("keymap", back=self.menu_back)
+        elif action == "terminal":
+            self.open_terminal()
         elif action == "keymap_apply":
             self.keymap_apply(target)
 
@@ -4806,7 +4808,8 @@ class Editor(Gtk.ApplicationWindow):
                                   ("전원 끄기", "노브 3초", "poweroff")]))
         cols.append(("업데이트", [("소프트웨어 업데이트", self._up_version(), "update"),
                                 ("전 버전으로", self._up_prev() or "없음", "rollback"),
-                                ("키보드 배열", self.state.get("keymap") or "고르기", "keymap")]))
+                                ("키보드 배열", self.state.get("keymap") or "고르기", "keymap"),
+                                ("터미널", "명령어 치기", "terminal")]))
         return cols
         return out
 
@@ -4839,6 +4842,7 @@ class Editor(Gtk.ApplicationWindow):
         "poweroff": "저장하고 꺼. Enter를 두 번 눌러야 꺼져.",
         "update": "인터넷에서 새 버전을 받아 설치하고 편집기를 다시 켜. 와이파이가 꺼져 있으면 잠깐 켜. 맥 없이 돼.",
         "rollback": "업데이트가 이상하면 바로 전 버전으로 되돌려.",
+        "terminal": "검은 명령어 창을 열어 (xterm). 다 쓰면 exit 치고 Enter → 편집기로 돌아와.",
         "keymap": "키보드 키 배열을 바꿔. 고른 배열이 키보드 안에 저장돼서 다른 기기에 꽂아도 그대로야.",
     }
 
@@ -6578,6 +6582,35 @@ class Editor(Gtk.ApplicationWindow):
             self.flash(f"되돌리기 실패: {ex}", 5)
             return
         self._update_done(True, msg)
+
+    def open_terminal(self):
+        """편집기 위에 xterm을 띄운다. 콘솔(Ctrl+Alt+F2)은 이 화면에서 안 보여서 대신 쓴다."""
+        exe = shutil.which("xterm")
+        if IS_MAC or not exe:
+            self.flash("터미널(xterm)이 안 깔려 있어 — install.sh를 다시 돌려줘", 5)
+            return
+        if getattr(self, "_term", None) and self._term.poll() is None:
+            return
+        self.save()
+        self._flush_io()
+        t = self._theme()
+        cmd = [exe, "-geometry", "200x60+0+0", "-fa", "Noto Sans Mono CJK KR,monospace", "-fs", "12",
+               "-bg", t.get("bg", "#000000"), "-fg", t.get("fg", "#e0e0e0"), "-cr", t.get("fg", "#e0e0e0"),
+               "-title", "터미널", "-e", "bash", "-c",
+               "cd ~; echo '다 쓰면 exit 치고 Enter → 편집기로 돌아가'; echo; exec bash -l"]
+        try:
+            self._term = subprocess.Popen(cmd, cwd=str(Path.home()))
+        except OSError as ex:
+            self.flash(f"터미널을 못 열었어: {ex}", 5)
+            return
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self._term.pid, lambda *_a: self._term_closed())
+
+    def _term_closed(self):
+        self._term = None
+        self.present()
+        if self.stack.get_visible_child_name() == "home":
+            self._render_home()
+        return False
 
     def keymap_apply(self, path):
         if getattr(self, "_km_busy", False):

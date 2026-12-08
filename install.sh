@@ -15,6 +15,8 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=hi
 echo "== 업데이트 도구 받기"
 curl -fsSL "https://raw.githubusercontent.com/$REPO/main/mj_update.py" -o "$APP/mj_update.py"
 python3 "$APP/mj_update.py" --force
+echo "== 터미널 깔기 (설정 → 업데이트 → 터미널, 1~2분 걸릴 수 있어)"
+command -v xterm >/dev/null || sudo apt-get install -y -qq xterm >/dev/null 2>&1 || echo "  xterm 설치 실패 — 나중에 다시 돌려줘"
 echo "== 편집기 다시 켜기"
 pkill -f mj_editor.py || true
 echo "끝. 화면이 다시 뜨면 설정 → 업데이트에서 버전을 확인해 봐. (Ctrl+Alt+F1로 화면 복귀)"
