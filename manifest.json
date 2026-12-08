@@ -1,0 +1,14 @@
+{
+ "version": "2026.12.09-1",
+ "notes": "맥 없이 업데이트 · 키보드 배열 바꾸기",
+ "files": {
+  "mj_editor.py": "2b45b73482414b23b61a8d3a0d9cd00f35114e85d6cf438f0cbdfed0c6acce3b",
+  "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
+  "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
+  "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",
+  "mj_keymap.py": "974f9991271c2506ced1871a2468cf285bf0ff20e83c3f8300ef98215d4141a3",
+  "mj_keycodes.json": "32c75e149499e0b15100a6a7de2dab6ce465299d984fd94d5ad851940ac8bccf",
+  "keymaps/microjournal_hangul_v2.vil": "9965497c3430f255b657a80bf1ecefc0947aa1c9d6b3a9ffe6390adbcc62bf60",
+  "keymaps/microjournal_hangul_v3.vil": "584a29acbe792232ba28b786e258103516d9c12f044b49db372301f010d11353"
+ }
+}
