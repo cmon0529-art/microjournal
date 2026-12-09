@@ -6671,6 +6671,7 @@ class Editor(Gtk.ApplicationWindow):
         box.add_css_class("mj-ty")
         self.ty_head = Gtk.Label(xalign=0)
         self.ty_head.add_css_class("mj-dim")
+        self.ty_head.set_ellipsize(Pango.EllipsizeMode.END)    # 긴 줄이 화면 폭을 밀어내 양쪽이 잘리지 않게
         box.append(self.ty_head)
         self.ty_target = Gtk.Label(xalign=0)
         self.ty_target.add_css_class("mj-ty-target")
@@ -6707,15 +6708,22 @@ class Editor(Gtk.ApplicationWindow):
 
     def _ty_layout(self):
         """키보드 그림에 쓸 기본층 4줄 (지금 키보드에 넣은 배열 파일에서)."""
+        rows = None
+        try:
+            import mj_keymap
+            rows = mj_keymap.read_layer(0)          # 키보드에 지금 들어 있는 그대로
+        except Exception:   # noqa: BLE001 — 못 읽으면 마지막에 넣은 배열 파일로
+            rows = None
         path = KEYMAPS / f"{self.state.get('keymap') or 'microjournal_hangul_v3'}.vil"
         try:
-            rows = json.loads(path.read_text(encoding="utf-8"))["layout"][0][:4]
+            rows = rows or json.loads(path.read_text(encoding="utf-8"))["layout"][0][:4]
         except (OSError, ValueError, KeyError, IndexError):
             rows = [["ESC", *"QWERTYUIOP", "BSPC"], ["SLSH", *"ASDFGHJKL", "SCLN", "QUOT"],
                     ["LSFT", "LSFT", *"ZXCVBNM", "COMM", "DOT", "ENT"],
                     ["LCTL", "TAB", "LALT", "LANG1", "LOWER", "SPC", "SPC", "RAISE", "LEFT", "UP", "DOWN", "RGHT"]]
         special = {31774: "ENT", 31863: "LOWER", 31864: "RAISE", "SC_SENT": "ENT", "KC_SFTENT": "ENT",
-                   "TL_LOWR": "LOWER", "TL_UPPR": "RAISE"}
+                   "TL_LOWR": "LOWER", "TL_UPPR": "RAISE", "QK_TRI_LAYER_LOWER": "LOWER",
+                   "QK_TRI_LAYER_UPPER": "RAISE", "KC_ENTER": "ENT", "KC_SPACE": "SPC", "KC_LEFT_SHIFT": "LSFT"}
         out = []
         for row in rows:
             r = []
@@ -6731,7 +6739,7 @@ class Editor(Gtk.ApplicationWindow):
 
     TY_LABEL = {"ESC": "Esc", "BSPC": "⌫", "SLSH": "/", "SCLN": ";", "QUOT": "'", "LSFT": "Shift", "RSFT": "Shift",
                 "COMM": ",", "DOT": ".", "ENT": "Enter", "LCTL": "Ctrl", "TAB": "Tab", "LALT": "Alt",
-                "LANG1": "한영", "LOWER": "Lower", "RAISE": "Raise", "SPC": "", "LEFT": "←", "UP": "↑",
+                "LANG1": "한영", "LNG1": "한영", "LOWER": "Lower", "RAISE": "Raise", "SPC": "", "LEFT": "←", "UP": "↑",
                 "DOWN": "↓", "RGHT": "→", "MINS": "-", "EQL": "=", "GRV": "`", "LBRC": "[", "RBRC": "]", "BSLS": "\\"}
 
     def _ty_render_kb(self):
@@ -6850,11 +6858,12 @@ class Editor(Gtk.ApplicationWindow):
         lastt = f"방금 {last[0]}타 {last[1]}% · " if last else ""
         if self.ty_mode == "pilsa":
             pct = self.ty_pos * 100 // max(1, len(self.ty_text))
-            where = f"필사 · {self.ty_path.stem}  {pct}%"
+            where = f"필사 · {self.ty_path.stem} · {pct}%"
         else:
             where = f"{self.TY_MODES[self.ty_mode]}  {self.ty_count + 1}/{self.TY_LINES}"
-        self.ty_head.set_text(f"{where}   {lastt}{avg}"
-                              f"   ·   Enter 다음 줄 · Tab 건너뛰기 · Esc 끝")
+        self.ty_status = (where, f"{lastt}{avg}")
+        self.ty_head.set_text("Enter 다음 줄 · Tab 이 줄 건너뛰기 · Esc 끝")
+        self._update_status()
 
     def _ty_finish_line(self):
         if self.ty_preedit:
@@ -7046,6 +7055,7 @@ class Editor(Gtk.ApplicationWindow):
                 self.status_box.set_visible(True)
         on_home = self.stack.get_visible_child_name() == "home"
         on_ai = self.stack.get_visible_child_name() == "ai"
+        on_ty = self.stack.get_visible_child_name() == "typing"
         if on_ai:
             self._set_status_keys(getattr(self, "_ai_foot", None))
             flashing = getattr(self, "_flash_until", 0) > time.time()
@@ -7058,6 +7068,8 @@ class Editor(Gtk.ApplicationWindow):
             self._set_status_keys(None)
         if getattr(self, "_flash_until", 0) > time.time():
             left = self._flash_msg
+        elif on_ty:
+            left = getattr(self, "ty_status", ("타자 연습", ""))[0]   # 연습 화면에선 연습 중인 글을 보인다
         elif on_ai:
             left = ""                           # AI 화면에선 글 이름·글자 수를 안 보인다
         elif on_home:
@@ -7102,6 +7114,8 @@ class Editor(Gtk.ApplicationWindow):
             mins = no_space / max(1, self.cfg["reading_chars_per_min"])
             info = f"읽는 시간 약 {max(1, round(mins))}분" if no_space else "읽는 시간 0분"
         info = "" if on_ai or on_home else info   # 첫 화면·설정에선 글자 수를 안 보인다
+        if on_ty:
+            info = getattr(self, "ty_status", ("", ""))[1]
         self.st_info.set_text(info)
         self.st_info.set_visible(bool(info))
 

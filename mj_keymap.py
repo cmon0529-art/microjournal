@@ -155,6 +155,30 @@ class Board:
         self.cmd(0xFE, 0x04, l, i, d, kc >> 8, kc & 0xFF)
 
 
+def name_of(code):
+    """16비트 숫자 → 이름 (KC_ 이름을 먼저)."""
+    best = None
+    for k, v in _table().items():
+        if v == code:
+            if k.startswith("KC_") and (best is None or not best.startswith("KC_") or len(k) < len(best)):
+                best = k
+            elif best is None:
+                best = k
+    return best or code
+
+
+def read_layer(layer=0, rows=4, cols=12):
+    """키보드에 지금 들어 있는 배열을 읽는다 (화면에 자판 그림을 그릴 때)."""
+    dev = find_device()
+    if not dev:
+        raise KeymapError("키보드를 못 찾았어")
+    b = Board(dev)
+    try:
+        return [[name_of(b.get_key(layer, r, c)) for c in range(cols)] for r in range(rows)]
+    finally:
+        b.close()
+
+
 def apply_vil(path, log=print):
     """배열 파일을 키보드에 쓴다. (바꾼 칸 수, 메시지)를 돌려준다."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))

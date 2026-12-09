@@ -1,12 +1,12 @@
 {
- "version": "2026.12.09-5",
- "notes": "필사 (설정 → 연습 → 필사)",
+ "version": "2026.12.09-6",
+ "notes": "연습 화면: 잘림·상태줄·자판 그림 고침",
  "files": {
-  "mj_editor.py": "2cd0cda258a154f5b6cb074f6063800b22b51ff8645875a839ec0b07e767ce39",
+  "mj_editor.py": "4bb349a5ddb1ef4357401a45d329a1ee6aa5a72178cc29ed5c50b1bc1d60b536",
   "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
   "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
   "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",
-  "mj_keymap.py": "974f9991271c2506ced1871a2468cf285bf0ff20e83c3f8300ef98215d4141a3",
+  "mj_keymap.py": "1a97e7d00962e46c8ed2616fae76b836ebb6cd403a84230dea97f9d16f3ca32e",
   "mj_keycodes.json": "32c75e149499e0b15100a6a7de2dab6ce465299d984fd94d5ad851940ac8bccf",
   "mj_typing.py": "0b9a5be1137dc32f8016d1ab8325410d474087f3f15e413dce03fcad6bf8bfc2",
   "keymaps/microjournal_hangul_v2.vil": "9965497c3430f255b657a80bf1ecefc0947aa1c9d6b3a9ffe6390adbcc62bf60",
