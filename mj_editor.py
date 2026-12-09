@@ -3836,6 +3836,23 @@ class Editor(Gtk.ApplicationWindow):
             items.append((f"   쪽 번호  {'넣음' if self.cfg['export_page_numbers'] else '안 넣음'}", "toggle_pnum", None))
             items.append((f"   내보내기 글꼴: {font}  (config.json의 export_font)", None, None))
             hint = f"저장 위치: {EXPORTS} · Esc 닫기"
+        elif mode == "pilsa":
+            title = "필사할 글 고르기"
+            (DOCS / "필사").mkdir(parents=True, exist_ok=True)
+            docs = [p for p in DOCS.rglob("*.txt") if not any(part.startswith(".") for part in p.relative_to(DOCS).parts)]
+            docs.sort(key=lambda p: (p.parent.name != "필사", -p.stat().st_mtime))
+            marks = self.state.setdefault("typing", {}).setdefault("pilsa", {})
+            if not docs:
+                items.append(("글이 없어 · 「필사」 폴더에 옮겨 칠 글을 넣어 줘", None, None))
+            for p in docs[:200]:
+                rel = str(p.relative_to(DOCS))
+                try:
+                    size = max(1, len(p.read_text(encoding="utf-8")))
+                except OSError:
+                    continue
+                pct = min(100, marks.get(rel, 0) * 100 // size)
+                items.append((f"{p.parent.name} / {p.stem}    {pct}%" if pct else f"{p.parent.name} / {p.stem}", "pilsa_open", p))
+            hint = "Enter 시작 (전에 친 곳부터) · 블랙베리 앱의 「필사」 폴더에 붙여 넣으면 동기화로 여기 나와 · Esc 뒤로"
         elif mode == "keymap":
             title = "키보드 배열"
             vils = sorted(KEYMAPS.glob("*.vil"), key=lambda p: p.stat().st_mtime, reverse=True) if KEYMAPS.exists() else []
@@ -4081,8 +4098,12 @@ class Editor(Gtk.ApplicationWindow):
             self.software_rollback()
         elif action == "keymap":
             self.show_menu("keymap", back=self.menu_back)
-        elif action in ("ty_drill", "ty_word", "ty_sent"):
+        elif action in ("ty_drill", "ty_word"):
             self.open_typing(action[3:])
+        elif action == "ty_pilsa":
+            self.show_menu("pilsa", back=self.menu_back)
+        elif action == "pilsa_open":
+            self.open_typing("pilsa", target)
         elif action == "terminal":
             self.open_terminal()
         elif action == "keymap_apply":
@@ -4833,7 +4854,7 @@ class Editor(Gtk.ApplicationWindow):
                                   ("지금 잠자기", "", "sleep"),
                                   ("전원 끄기", "노브 3초", "poweroff")]))
         cols.append(("연습", [("자리 연습", "약한 키 위주", "ty_drill"), ("낱말 연습", "", "ty_word"),
-                            ("문장 연습", "", "ty_sent"),
+                            ("필사", "글 하나를 처음부터", "ty_pilsa"),
                             ("기록", TY.Stats(self.state.setdefault("typing", {})).summary(), "ty_drill")]))
         cols.append(("업데이트", [("소프트웨어 업데이트", self._up_version(), "update"),
                                 ("전 버전으로", self._up_prev() or "없음", "rollback"),
@@ -4874,7 +4895,7 @@ class Editor(Gtk.ApplicationWindow):
         "rollback": "업데이트가 이상하면 바로 전 버전으로 되돌려.",
         "ty_drill": "새 키 배열에 손을 익혀. 자주 틀리는 자모(처음엔 아랫줄 ㅋㅌㅊㅍㅠㅜㅡ와 쌍자음)를 많이 넣어 줘.",
         "ty_word": "자주 쓰는 낱말로 연습해.",
-        "ty_sent": "문장으로 연습해. 다음에 칠 키가 아래 자판 그림에 켜져.",
+        "ty_pilsa": "고른 글을 처음부터 한 줄씩 따라 쳐. 어디까지 쳤는지 기억해. 「필사」 폴더의 글이 맨 위에 나와. 블랙베리 앱에서 그 폴더에 붙여 넣어도 동기화로 넘어와.",
         "terminal": "검은 명령어 창을 열어 (xterm). 다 쓰면 exit 치고 Enter → 편집기로 돌아와.",
         "keymap": "키보드 키 배열을 바꿔. 고른 배열이 키보드 안에 저장돼서 다른 기기에 꽂아도 그대로야.",
     }
@@ -6642,7 +6663,7 @@ class Editor(Gtk.ApplicationWindow):
         self._update_done(True, msg)
 
     # ---------- 타자 연습 (새 키 배열에 손 익히기)
-    TY_MODES = {"drill": "자리 연습", "word": "낱말 연습", "sent": "문장 연습"}
+    TY_MODES = {"drill": "자리 연습", "word": "낱말 연습", "pilsa": "필사"}
     TY_LINES = 10
 
     def _build_typing(self):
@@ -6731,9 +6752,21 @@ class Editor(Gtk.ApplicationWindow):
                 self.ty_grid.attach(lb, c, r, 1, 1)
                 self.ty_keys.setdefault(k, []).append(lb)
 
-    def open_typing(self, mode="drill"):
+    def open_typing(self, mode="drill", path=None):
         self.save()
         self.ty_mode = mode
+        self.ty_path = path
+        self.ty_text = ""
+        if path is not None:
+            try:
+                self.ty_text = path.read_text(encoding="utf-8")
+            except OSError:
+                self.flash("글을 못 열었어", 3)
+                return
+            self.ty_rel = str(path.relative_to(DOCS))
+            self.ty_pos = self._ty_marks().get(self.ty_rel, 0)
+            if self.ty_pos >= len(self.ty_text.rstrip()):
+                self.ty_pos = 0                       # 다 쳤으면 처음부터 다시
         self.ty_count = 0
         self.ty_results = []
         self.ty_back = "settings" if self.stack.get_visible_child_name() == "home" else "home"
@@ -6745,13 +6778,22 @@ class Editor(Gtk.ApplicationWindow):
     def _ty_stats(self):
         return TY.Stats(self.state.setdefault("typing", {}))
 
+    def _ty_marks(self):
+        return self.state.setdefault("typing", {}).setdefault("pilsa", {})
+
     def _ty_next_line(self):
-        if self.ty_mode == "drill":
+        if self.ty_mode == "pilsa":
+            self.ty_line, self.ty_next_pos = TY.pilsa_chunk(self.ty_text, self.ty_pos)
+            if not self.ty_line:
+                self._ty_marks()[self.ty_rel] = len(self.ty_text)
+                save_json(STATE_PATH, self.state)
+                self.ty_line = "(끝까지 다 쳤어)"
+                self._ty_end()
+                return
+        elif self.ty_mode == "drill":
             self.ty_line = TY.drill_line(self._ty_stats().focus())
         elif self.ty_mode == "word":
             self.ty_line = TY.word_line()
-        else:
-            self.ty_line = TY.sentence_line(last=self.ty_line)
         self.ty_t0 = None
         buf = self.ty_input.get_buffer()
         self.ty_input.reset_im_context()
@@ -6806,7 +6848,12 @@ class Editor(Gtk.ApplicationWindow):
         avg = (f"이번 판 평균 {sum(r[0] for r in self.ty_results) // len(self.ty_results)}타 · "
                f"{sum(r[1] for r in self.ty_results) // len(self.ty_results)}%") if self.ty_results else self._ty_stats().summary()
         lastt = f"방금 {last[0]}타 {last[1]}% · " if last else ""
-        self.ty_head.set_text(f"{self.TY_MODES[self.ty_mode]}  {self.ty_count + 1}/{self.TY_LINES}   {lastt}{avg}"
+        if self.ty_mode == "pilsa":
+            pct = self.ty_pos * 100 // max(1, len(self.ty_text))
+            where = f"필사 · {self.ty_path.stem}  {pct}%"
+        else:
+            where = f"{self.TY_MODES[self.ty_mode]}  {self.ty_count + 1}/{self.TY_LINES}"
+        self.ty_head.set_text(f"{where}   {lastt}{avg}"
                               f"   ·   Enter 다음 줄 · Tab 건너뛰기 · Esc 끝")
 
     def _ty_finish_line(self):
@@ -6819,8 +6866,11 @@ class Editor(Gtk.ApplicationWindow):
         cpm, acc = self._ty_stats().add_line(self.ty_line, typed, max(secs, 1), self.ty_mode)
         self.ty_results.append((cpm, round(acc * 100)))
         self.ty_count += 1
+        if self.ty_mode == "pilsa":
+            self.ty_pos = self.ty_next_pos
+            self._ty_marks()[self.ty_rel] = self.ty_pos
         save_json(STATE_PATH, self.state)
-        if self.ty_count >= self.TY_LINES:
+        if self.ty_count >= self.TY_LINES and self.ty_mode != "pilsa":
             self._ty_end()
             return
         self._ty_next_line()
@@ -6847,6 +6897,9 @@ class Editor(Gtk.ApplicationWindow):
             self._ty_finish_line()
             return True
         if name in ("Tab", "ISO_Left_Tab"):
+            if self.ty_mode == "pilsa":
+                self.ty_pos = self.ty_next_pos      # 필사에선 이 줄을 건너뛴다
+                self._ty_marks()[self.ty_rel] = self.ty_pos
             self._ty_next_line()
             return True
         return False

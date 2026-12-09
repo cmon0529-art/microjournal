@@ -94,41 +94,6 @@ WORDS = """하늘 바다 구름 바람 나무 우리 사람 마음 이야기 시
 없었다 앉았다 많았다 읽었다 젊음 넓은 밟았다 핥다 값어치 닭갈비 흙냄새 삶은계란 옮겼다 끓였다
 했다 있었다 갔다 왔다 봤다 썼다 찼다 쌌다 났다 컸다 탔다 팠다 했었다""".split()
 
-SENTENCES = """천 리 길도 한 걸음부터.
-가는 말이 고와야 오는 말이 곱다.
-낮말은 새가 듣고 밤말은 쥐가 듣는다.
-티끌 모아 태산.
-백지장도 맞들면 낫다.
-등잔 밑이 어둡다.
-소 잃고 외양간 고친다.
-원숭이도 나무에서 떨어진다.
-첫 장면은 비 오는 골목에서 시작한다.
-그는 카메라를 내려놓고 오래 창밖을 보았다.
-우리는 끝까지 아무 말도 하지 않았다.
-컷 소리가 나자 모두가 숨을 쉬었다.
-편집실의 불은 새벽까지 꺼지지 않았다.
-첫 문장이 정해지면 나머지는 따라온다.
-따뜻한 커피가 식는 줄도 몰랐다.
-쓰다 만 원고가 책상 위에 쌓여 있었다.
-빗소리가 그치자 골목이 조용해졌다.
-그 겨울, 우리는 처음으로 같은 영화를 봤다.
-"괜찮아?" 그녀가 물었다. "응, 괜찮아."
-트럭 한 대가 천천히 언덕을 넘어갔다.
-퓨즈가 나간 듯 방 안이 캄캄해졌다.
-쿠키 틀에서 별 모양이 톡 떨어졌다.
-뜨거운 국물을 후후 불며 마셨다.
-짧은 쪽지에는 딱 세 글자만 적혀 있었다.
-씨앗은 흙 속에서 조용히 뿌리를 내렸다.
-꿈속에서 나는 끝없는 계단을 올랐다.
-밖은 춥고 안은 따뜻했다.
-그녀는 웃었지만 눈은 웃지 않았다.
-낡은 필름 카메라에서 찰칵 소리가 났다.
-첫눈이 오면 꼭 전화하겠다고 했었다.
-다음 장면: 낮, 옥상. 바람이 세게 분다.
-어쩌면 그것이 마지막 기회였을지도 모른다.
-책장을 넘기는 소리만 들렸다.
-모든 것이 처음부터 다시 시작되었다.""".splitlines()
-
 # 처음에 신경 쓸 자리: 아랫줄(ㅋㅌㅊㅍㅠㅜㅡ)과 쌍자음(Shift)
 FOCUS_DEFAULT = list("ㅋㅌㅊㅍㅠㅜㅡㄲㄸㅃㅉㅆ")
 
@@ -160,11 +125,6 @@ def drill_line(focus, rnd=random, words=6):
 
 def word_line(rnd=random, n=6):
     return " ".join(rnd.sample(WORDS, n))
-
-
-def sentence_line(rnd=random, last=None):
-    pool = [s for s in SENTENCES if s and s != last]
-    return rnd.choice(pool)
 
 
 class Stats:
@@ -212,3 +172,42 @@ class Stats:
         cpm = sum(r[2] for r in runs) // len(runs)
         acc = sum(r[3] for r in runs) // len(runs)
         return f"최근 평균 {cpm}타 · {acc}%"
+
+
+# ---------- 필사: 고른 글을 처음부터 한 줄씩 따라 치기
+import re as _re
+
+_NORM = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "「": '"', "」": '"', "『": '"', "』": '"',
+                       "―": "-", "–": "-", "·": ",", "ㆍ": ",", "　": " ", "\xa0": " "})
+
+
+def normalize(s):
+    """키보드로 못 치는 글자를 칠 수 있는 글자로 (한자는 뺀다)."""
+    s = s.translate(_NORM).replace("…", "...").replace("—", "--")
+    s = _re.sub(r"[㐀-鿿豈-﫿]+", "", s)       # 한자
+    s = _re.sub(r"\(\s*\)", "", s)
+    return _re.sub(r"[ \t]+", " ", s).strip()
+
+
+def pilsa_chunk(text, pos, maxlen=60):
+    """text[pos:]에서 다음에 칠 한 줄. (칠 글, 다음 pos). 끝이면 ("", len(text))."""
+    n = len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    if pos >= n:
+        return "", n
+    end = text.find("\n", pos)
+    end = n if end < 0 else end
+    seg = text[pos:end]
+    if len(seg) > maxlen:
+        cut = -1
+        for m in _re.finditer(r"[.!?。…][\"'”’」』)]*\s", seg[:maxlen + 1]):
+            cut = m.end()
+        if cut < maxlen // 3:
+            sp = seg.rfind(" ", 0, maxlen + 1)
+            cut = sp + 1 if sp > maxlen // 3 else maxlen
+        seg = seg[:cut]
+    line = normalize(seg)
+    if not line:                      # 한자뿐인 줄 같은 것은 건너뛴다
+        return pilsa_chunk(text, pos + len(seg), maxlen)
+    return line, pos + len(seg)
