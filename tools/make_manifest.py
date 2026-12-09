@@ -3,7 +3,7 @@
 import hashlib, json, sys
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
-APP = ["mj_editor.py", "mj_scenario.py", "mj_import.py", "mj_update.py", "mj_keymap.py", "mj_keycodes.json"]
+APP = ["mj_editor.py", "mj_scenario.py", "mj_import.py", "mj_update.py", "mj_keymap.py", "mj_keycodes.json", "mj_typing.py"]
 files = {n: hashlib.sha256((R / n).read_bytes()).hexdigest() for n in APP}
 for p in sorted((R / "keymaps").glob("*.vil")):
     files["keymaps/" + p.name] = hashlib.sha256(p.read_bytes()).hexdigest()

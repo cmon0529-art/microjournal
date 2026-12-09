@@ -28,7 +28,8 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 _T_IMPORT = time.time()
 
-import mj_scenario as SC  # noqa: E402
+import mj_scenario as SC
+import mj_typing as TY  # noqa: E402
 
 APP_ID = "kr.microjournal.editor"
 IS_MAC = sys.platform == "darwin"
@@ -1091,6 +1092,16 @@ class Editor(Gtk.ApplicationWindow):
             font-size: {S(self._px(max(16, c['font_size'] - 4)))}px; }}
         .mj-ai-input {{ padding: {S(6)}px {S(10)}px; margin-top: {S(6)}px; border-radius: 0;
             border: 2px solid {t['fg']}; }}
+        .mj-ty {{ padding: {S(10)}px {m}px {S(4)}px {m}px; background: {t['bg']}; }}
+        .mj-ty-target {{ font-size: {S(self._px(c['font_size'] + 2))}px; color: {t['fg']}; padding: {S(4)}px 0; }}
+        .mj-ty-input, .mj-ty-input text {{ background: {t['bg']}; color: {t['fg']}; caret-color: {t['caret']};
+            font-size: {S(self._px(c['font_size'] + 2))}px; }}
+        .mj-ty-input {{ border-bottom: 2px solid {t['fg']}; padding: {S(2)}px 0 {S(6)}px 0; margin-bottom: {S(10)}px; }}
+        .mj-ty-key {{ border: 1px solid alpha({t['fg']}, 0.35); color: {t['dim']}; font-size: {S(self._px(15))}px;
+            padding: {S(2)}px 0; min-height: {S(30)}px; }}
+        .mj-ty-key.next {{ background: {t['hi']}; color: {t['bg']}; border-color: {t['hi']}; }}
+        .mj-ty-key.shift {{ background: alpha({t['hi']}, 0.45); color: {t['bg']}; }}
+        .mj-ty-key.weak {{ border-color: {t['fg']}; color: {t['fg']}; }}
         """
         self._style_tags(t)
         if getattr(self, "current", None) is not None and hasattr(self, "tag_keep"):
@@ -1437,6 +1448,7 @@ class Editor(Gtk.ApplicationWindow):
         box.append(self.ai_hint)
         root.append(box)
         self.stack.add_named(root, "ai")
+        self._build_typing()
         self.ai_list = []
         self.ai_list_sel = 0
         self.ai_listing = False
@@ -2675,6 +2687,8 @@ class Editor(Gtk.ApplicationWindow):
             return self.view, self.preedit
         if self.stack.get_visible_child_name() == "ai" and self.ai_input.has_focus():
             return self.ai_input, self.ai_preedit
+        if self.stack.get_visible_child_name() == "typing" and self.ty_input.has_focus():
+            return self.ty_input, self.ty_preedit
         return None, ""
 
     def _linux_commit(self, view, pending):
@@ -2686,6 +2700,8 @@ class Editor(Gtk.ApplicationWindow):
             self.preedit = ""
         elif view is getattr(self, "ai_input", None):
             self.ai_preedit = ""
+        elif view is getattr(self, "ty_input", None):
+            self.ty_preedit = ""
         else:
             self.entry_preedit = ""
         if buf.get_char_count() == before:
@@ -2862,6 +2878,8 @@ class Editor(Gtk.ApplicationWindow):
             return True                       # 탭도 직접 (시나리오: 인물명 뒤 탭 → 대사 칸)
         if self.stack.get_visible_child_name() == "ai":
             return self._ai_key(name, ctrl, shift)
+        if self.stack.get_visible_child_name() == "typing":
+            return self._ty_key(name, ctrl, shift)
 
         # 입력 줄이 열려 있으면 Esc만 가로챈다
         if self.prompt_bar.get_reveal_child():
@@ -4063,6 +4081,8 @@ class Editor(Gtk.ApplicationWindow):
             self.software_rollback()
         elif action == "keymap":
             self.show_menu("keymap", back=self.menu_back)
+        elif action in ("ty_drill", "ty_word", "ty_sent"):
+            self.open_typing(action[3:])
         elif action == "terminal":
             self.open_terminal()
         elif action == "keymap_apply":
@@ -4812,6 +4832,9 @@ class Editor(Gtk.ApplicationWindow):
                                   ("자동 잠자기", f"{mins}분" if mins else "끔", "autosleep"),
                                   ("지금 잠자기", "", "sleep"),
                                   ("전원 끄기", "노브 3초", "poweroff")]))
+        cols.append(("연습", [("자리 연습", "약한 키 위주", "ty_drill"), ("낱말 연습", "", "ty_word"),
+                            ("문장 연습", "", "ty_sent"),
+                            ("기록", TY.Stats(self.state.setdefault("typing", {})).summary(), "ty_drill")]))
         cols.append(("업데이트", [("소프트웨어 업데이트", self._up_version(), "update"),
                                 ("전 버전으로", self._up_prev() or "없음", "rollback"),
                                 ("키보드 배열", self.state.get("keymap") or "고르기", "keymap"),
@@ -4849,6 +4872,9 @@ class Editor(Gtk.ApplicationWindow):
         "poweroff": "저장하고 꺼. Enter를 두 번 눌러야 꺼져.",
         "update": "인터넷에서 새 버전을 받아 설치하고 편집기를 다시 켜. 와이파이가 꺼져 있으면 잠깐 켜. 맥 없이 돼.",
         "rollback": "업데이트가 이상하면 바로 전 버전으로 되돌려.",
+        "ty_drill": "새 키 배열에 손을 익혀. 자주 틀리는 자모(처음엔 아랫줄 ㅋㅌㅊㅍㅠㅜㅡ와 쌍자음)를 많이 넣어 줘.",
+        "ty_word": "자주 쓰는 낱말로 연습해.",
+        "ty_sent": "문장으로 연습해. 다음에 칠 키가 아래 자판 그림에 켜져.",
         "terminal": "검은 명령어 창을 열어 (xterm). 다 쓰면 exit 치고 Enter → 편집기로 돌아와.",
         "keymap": "키보드 키 배열을 바꿔. 고른 배열이 키보드 안에 저장돼서 다른 기기에 꽂아도 그대로야.",
     }
@@ -6614,6 +6640,216 @@ class Editor(Gtk.ApplicationWindow):
             self.flash(f"되돌리기 실패: {ex}", 5)
             return
         self._update_done(True, msg)
+
+    # ---------- 타자 연습 (새 키 배열에 손 익히기)
+    TY_MODES = {"drill": "자리 연습", "word": "낱말 연습", "sent": "문장 연습"}
+    TY_LINES = 10
+
+    def _build_typing(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.add_css_class("mj-ty")
+        self.ty_head = Gtk.Label(xalign=0)
+        self.ty_head.add_css_class("mj-dim")
+        box.append(self.ty_head)
+        self.ty_target = Gtk.Label(xalign=0)
+        self.ty_target.add_css_class("mj-ty-target")
+        self.ty_target.set_wrap(True)
+        self.ty_target.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        box.append(self.ty_target)
+        self.ty_input = Gtk.TextView()
+        self.ty_input.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.ty_input.set_accepts_tab(False)
+        self.ty_input.add_css_class("mj-ty-input")
+        self.ty_preedit = ""
+
+        def on_pre(_v, t):
+            self.ty_preedit = t or ""
+            self._ty_update()
+        self.ty_input.connect("preedit-changed", on_pre)
+        self.ty_input.get_buffer().connect("changed", lambda *_a: self._ty_update())
+        box.append(self.ty_input)
+        self.ty_grid = Gtk.Grid()
+        self.ty_grid.set_column_homogeneous(True)
+        self.ty_grid.set_row_spacing(self.S(3))
+        self.ty_grid.set_column_spacing(self.S(3))
+        self.ty_grid.set_vexpand(True)
+        self.ty_grid.set_valign(Gtk.Align.END)
+        self.ty_keys = {}
+        box.append(self.ty_grid)
+        self.stack.add_named(box, "typing")
+        self.ty_mode = "drill"
+        self.ty_line = ""
+        self.ty_count = 0
+        self.ty_t0 = None
+        self.ty_results = []
+        self.ty_back = "home"
+
+    def _ty_layout(self):
+        """키보드 그림에 쓸 기본층 4줄 (지금 키보드에 넣은 배열 파일에서)."""
+        path = KEYMAPS / f"{self.state.get('keymap') or 'microjournal_hangul_v3'}.vil"
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8"))["layout"][0][:4]
+        except (OSError, ValueError, KeyError, IndexError):
+            rows = [["ESC", *"QWERTYUIOP", "BSPC"], ["SLSH", *"ASDFGHJKL", "SCLN", "QUOT"],
+                    ["LSFT", "LSFT", *"ZXCVBNM", "COMM", "DOT", "ENT"],
+                    ["LCTL", "TAB", "LALT", "LANG1", "LOWER", "SPC", "SPC", "RAISE", "LEFT", "UP", "DOWN", "RGHT"]]
+        special = {31774: "ENT", 31863: "LOWER", 31864: "RAISE", "SC_SENT": "ENT", "KC_SFTENT": "ENT",
+                   "TL_LOWR": "LOWER", "TL_UPPR": "RAISE"}
+        out = []
+        for row in rows:
+            r = []
+            for k in row:
+                if k in special:
+                    r.append(special[k])
+                elif isinstance(k, str):
+                    r.append(k[3:] if k.startswith("KC_") else k)
+                else:
+                    r.append(str(k))
+            out.append(r)
+        return out
+
+    TY_LABEL = {"ESC": "Esc", "BSPC": "⌫", "SLSH": "/", "SCLN": ";", "QUOT": "'", "LSFT": "Shift", "RSFT": "Shift",
+                "COMM": ",", "DOT": ".", "ENT": "Enter", "LCTL": "Ctrl", "TAB": "Tab", "LALT": "Alt",
+                "LANG1": "한영", "LOWER": "Lower", "RAISE": "Raise", "SPC": "", "LEFT": "←", "UP": "↑",
+                "DOWN": "↓", "RGHT": "→", "MINS": "-", "EQL": "=", "GRV": "`", "LBRC": "[", "RBRC": "]", "BSLS": "\\"}
+
+    def _ty_render_kb(self):
+        child = self.ty_grid.get_first_child()
+        while child:
+            nxt = child.get_next_sibling()
+            self.ty_grid.remove(child)
+            child = nxt
+        self.ty_keys = {}
+        jamo = {v: k for k, v in TY.JAMO_KEY.items()}
+        for r, row in enumerate(self._ty_layout()):
+            for c, k in enumerate(row):
+                txt = self.TY_LABEL.get(k, k)
+                if k in jamo:
+                    txt = f"{k} {jamo[k]}"
+                lb = Gtk.Label(label=txt)
+                lb.add_css_class("mj-ty-key")
+                self.ty_grid.attach(lb, c, r, 1, 1)
+                self.ty_keys.setdefault(k, []).append(lb)
+
+    def open_typing(self, mode="drill"):
+        self.save()
+        self.ty_mode = mode
+        self.ty_count = 0
+        self.ty_results = []
+        self.ty_back = "settings" if self.stack.get_visible_child_name() == "home" else "home"
+        self._ty_render_kb()
+        self.stack.set_visible_child_name("typing")
+        self._ty_next_line()
+        self.ty_input.grab_focus()
+
+    def _ty_stats(self):
+        return TY.Stats(self.state.setdefault("typing", {}))
+
+    def _ty_next_line(self):
+        if self.ty_mode == "drill":
+            self.ty_line = TY.drill_line(self._ty_stats().focus())
+        elif self.ty_mode == "word":
+            self.ty_line = TY.word_line()
+        else:
+            self.ty_line = TY.sentence_line(last=self.ty_line)
+        self.ty_t0 = None
+        buf = self.ty_input.get_buffer()
+        self.ty_input.reset_im_context()
+        self.ty_preedit = ""
+        buf.set_text("")
+        self._ty_update()
+
+    def _ty_update(self):
+        if not getattr(self, "ty_line", None):
+            return
+        typed = self.ty_input.get_buffer().get_property("text")
+        if (typed or self.ty_preedit) and self.ty_t0 is None:
+            self.ty_t0 = time.monotonic()
+        tgt = self.ty_line
+        n, nxt, wrong = TY.progress(tgt, typed, self.ty_preedit)
+        parts = []
+        hi = self._theme().get("hi", "#ffffff")
+        dim = self._theme().get("dim", "#888888")
+        for i, ch in enumerate(tgt):
+            e = GLib.markup_escape_text(ch)
+            if i < len(typed):
+                if typed[i] == ch:
+                    parts.append(e)
+                else:
+                    parts.append(f'<span underline="error" foreground="{hi}">{e}</span>')
+            elif i == len(typed):
+                parts.append(f'<span underline="single" weight="bold">{e}</span>')
+            else:
+                parts.append(f'<span foreground="{dim}">{e}</span>')
+        self.ty_target.set_markup("".join(parts))
+        # 다음 키를 자판 그림에 켠다
+        for labels in self.ty_keys.values():
+            for lb in labels:
+                lb.remove_css_class("next")
+                lb.remove_css_class("shift")
+        weak = set(self._ty_stats().weak())
+        for j, k in TY.JAMO_KEY.items():
+            for lb in self.ty_keys.get(k, []):
+                (lb.add_css_class if j in weak else lb.remove_css_class)("weak")
+        if nxt is not None and not wrong:
+            key, sh = TY.key_of(nxt)
+            for lb in self.ty_keys.get(key, []):
+                lb.add_css_class("next")
+            if sh:
+                for k in ("LSFT", "RSFT"):
+                    for lb in self.ty_keys.get(k, []):
+                        lb.add_css_class("shift")
+        elif nxt is None and not wrong and len(typed) >= len(tgt):
+            for lb in self.ty_keys.get("ENT", []):
+                lb.add_css_class("next")
+        last = self.ty_results[-1] if self.ty_results else None
+        avg = (f"이번 판 평균 {sum(r[0] for r in self.ty_results) // len(self.ty_results)}타 · "
+               f"{sum(r[1] for r in self.ty_results) // len(self.ty_results)}%") if self.ty_results else self._ty_stats().summary()
+        lastt = f"방금 {last[0]}타 {last[1]}% · " if last else ""
+        self.ty_head.set_text(f"{self.TY_MODES[self.ty_mode]}  {self.ty_count + 1}/{self.TY_LINES}   {lastt}{avg}"
+                              f"   ·   Enter 다음 줄 · Tab 건너뛰기 · Esc 끝")
+
+    def _ty_finish_line(self):
+        if self.ty_preedit:
+            self._linux_commit(self.ty_input, self.ty_preedit) if not IS_MAC else self.ty_input.reset_im_context()
+        typed = self.ty_input.get_buffer().get_property("text")
+        if not typed.strip():
+            return
+        secs = time.monotonic() - (self.ty_t0 or time.monotonic())
+        cpm, acc = self._ty_stats().add_line(self.ty_line, typed, max(secs, 1), self.ty_mode)
+        self.ty_results.append((cpm, round(acc * 100)))
+        self.ty_count += 1
+        save_json(STATE_PATH, self.state)
+        if self.ty_count >= self.TY_LINES:
+            self._ty_end()
+            return
+        self._ty_next_line()
+
+    def _ty_end(self):
+        res = self.ty_results
+        msg = "타자 연습 끝"
+        if res:
+            msg += f" · 평균 {sum(r[0] for r in res) // len(res)}타 · 정확도 {sum(r[1] for r in res) // len(res)}%"
+            weak = self._ty_stats().weak(4)
+            if weak:
+                msg += " · 약한 자모 " + " ".join(weak)
+        self.ty_input.reset_im_context()
+        self.ty_preedit = ""
+        self.ty_line = ""
+        self.show_home("settings")
+        self.flash(msg, 8)
+
+    def _ty_key(self, name, ctrl, shift):
+        if name == "Escape":
+            self._ty_end()
+            return True
+        if name in ("Return", "KP_Enter"):
+            self._ty_finish_line()
+            return True
+        if name in ("Tab", "ISO_Left_Tab"):
+            self._ty_next_line()
+            return True
+        return False
 
     def open_terminal(self):
         """편집기 위에 xterm을 띄운다. 콘솔(Ctrl+Alt+F2)은 이 화면에서 안 보여서 대신 쓴다."""
