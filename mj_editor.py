@@ -1097,6 +1097,7 @@ class Editor(Gtk.ApplicationWindow):
         .mj-ty-input, .mj-ty-input text {{ background: {t['bg']}; color: {t['fg']}; caret-color: {t['caret']};
             font-size: {S(self._px(c['font_size'] + 2))}px; }}
         .mj-ty-input {{ border-bottom: 2px solid {t['fg']}; padding: {S(2)}px 0 {S(6)}px 0; margin-bottom: {S(10)}px; }}
+        .mj-ty-after {{ color: {t['dim']}; font-size: {S(self._px(c['font_size'] - 2))}px; }}
         .mj-ty-key {{ border: 1px solid alpha({t['fg']}, 0.35); color: {t['dim']}; font-size: {S(self._px(15))}px;
             padding: {S(2)}px 0; min-height: {S(30)}px; }}
         .mj-ty-key.next {{ background: {t['hi']}; color: {t['bg']}; border-color: {t['hi']}; }}
@@ -6697,7 +6698,15 @@ class Editor(Gtk.ApplicationWindow):
         self.ty_grid.set_vexpand(True)
         self.ty_grid.set_valign(Gtk.Align.END)
         self.ty_keys = {}
+        self.ty_grid.set_visible(False)          # 실물 키보드가 있으니 자판 그림은 안 보인다
         box.append(self.ty_grid)
+        self.ty_after = Gtk.Label(xalign=0, yalign=0)    # 필사: 다음에 칠 줄들을 흐리게 미리
+        self.ty_after.add_css_class("mj-ty-after")
+        self.ty_after.set_wrap(True)
+        self.ty_after.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.ty_after.set_vexpand(True)
+        self.ty_after.set_valign(Gtk.Align.START)
+        box.append(self.ty_after)
         self.stack.add_named(box, "typing")
         self.ty_mode = "drill"
         self.ty_line = ""
@@ -6778,7 +6787,6 @@ class Editor(Gtk.ApplicationWindow):
         self.ty_count = 0
         self.ty_results = []
         self.ty_back = "settings" if self.stack.get_visible_child_name() == "home" else "home"
-        self._ty_render_kb()
         self.stack.set_visible_child_name("typing")
         self._ty_next_line()
         self.ty_input.grab_focus()
@@ -6803,6 +6811,15 @@ class Editor(Gtk.ApplicationWindow):
         elif self.ty_mode == "word":
             self.ty_line = TY.word_line()
         self.ty_t0 = None
+        after = []
+        if self.ty_mode == "pilsa":
+            pos = self.ty_next_pos
+            for _ in range(3):
+                ln, pos = TY.pilsa_chunk(self.ty_text, pos)
+                if not ln:
+                    break
+                after.append(ln)
+        self.ty_after.set_text("\n".join(after))
         buf = self.ty_input.get_buffer()
         self.ty_input.reset_im_context()
         self.ty_preedit = ""

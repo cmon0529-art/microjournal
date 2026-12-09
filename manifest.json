@@ -1,8 +1,8 @@
 {
- "version": "2026.12.09-6",
- "notes": "연습 화면: 잘림·상태줄·자판 그림 고침",
+ "version": "2026.12.09-7",
+ "notes": "연습 화면: 자판 그림 빼고 다음 줄 미리보기",
  "files": {
-  "mj_editor.py": "4bb349a5ddb1ef4357401a45d329a1ee6aa5a72178cc29ed5c50b1bc1d60b536",
+  "mj_editor.py": "c2b863ce972e4ea9b0774b9e10164de530de408383478b5f25f516ba2e7fcb50",
   "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
   "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
   "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",
