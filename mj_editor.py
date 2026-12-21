@@ -483,7 +483,7 @@ class Editor(Gtk.ApplicationWindow):
         self._f15_rel_timer = None
         self.wifi = {"ssid": None, "checked": 0}
         # 맥에서 미리 볼 때는 실제 기기 화면 크기(7.84인치, 약 19×6cm)로 띄운다.
-        self.ui_scale = 1.0 if fullscreen or "--native" in sys.argv else self._device_scale()
+        self.ui_scale = self._screen_scale() if fullscreen else (1.0 if "--native" in sys.argv else self._device_scale())
         sw, sh = (int(x) for x in os.environ.get("MJ_SIZE", "1280x400").split("x"))   # 다른 화면 크기 시안용
         self.set_default_size(round(sw * self.ui_scale), round(sh * self.ui_scale))
         self._build_ui()
@@ -703,6 +703,20 @@ class Editor(Gtk.ApplicationWindow):
         return bytes(surf.get_data())
 
     DEVICE_MM = (190.0, 59.4)   # Wisecoco 7.84" 1280×400 화면의 실제 표시 영역 (mm)
+
+    def _screen_scale(self):
+        """기기 화면은 세로 400픽셀 기준으로 그렸다. 해상도가 바뀌어 더 크게 잡히면(예: 2560×800)
+        글자·여백이 반으로 쪼그라드니, 그만큼 키운다. 원래대로면 1."""
+        if self.cfg.get("screen_scale"):
+            return float(self.cfg["screen_scale"])
+        try:
+            mon = Gdk.Display.get_default().get_monitors().get_item(0)
+            geo = mon.get_geometry()
+            short = min(geo.width, geo.height)
+        except Exception:
+            return 1.0
+        sc = short / 400
+        return 1.0 if sc < 1.25 else round(sc * 2) / 2
 
     def _device_scale(self):
         """이 컴퓨터 화면에서 기기 화면과 같은 실제 크기가 되려면 기기 픽셀 1개를 몇 픽셀로 그려야 하나."""
