@@ -483,13 +483,16 @@ class Editor(Gtk.ApplicationWindow):
         self._f15_rel_timer = None
         self.wifi = {"ssid": None, "checked": 0}
         # 맥에서 미리 볼 때는 실제 기기 화면 크기(7.84인치, 약 19×6cm)로 띄운다.
-        self.ui_scale = self._screen_scale() if fullscreen else (1.0 if "--native" in sys.argv else self._device_scale())
+        self.ui_scale = (float(self.cfg.get("screen_scale") or 1.0) if fullscreen
+                         else (1.0 if "--native" in sys.argv else self._device_scale()))
         sw, sh = (int(x) for x in os.environ.get("MJ_SIZE", "1280x400").split("x"))   # 다른 화면 크기 시안용
         self.set_default_size(round(sw * self.ui_scale), round(sh * self.ui_scale))
         self._build_ui()
         self._apply_style()
         self._install_keys()
         GLib.timeout_add_seconds(1, self._tick)
+        if fullscreen:
+            GLib.timeout_add(300, self._fit_to_window)
 
         self._migrate_date_names()
         last = self.state.get("last_file")
@@ -704,19 +707,27 @@ class Editor(Gtk.ApplicationWindow):
 
     DEVICE_MM = (190.0, 59.4)   # Wisecoco 7.84" 1280×400 화면의 실제 표시 영역 (mm)
 
-    def _screen_scale(self):
-        """기기 화면은 세로 400픽셀 기준으로 그렸다. 해상도가 바뀌어 더 크게 잡히면(예: 2560×800)
-        글자·여백이 반으로 쪼그라드니, 그만큼 키운다. 원래대로면 1."""
+    def _fit_to_window(self):
+        """전체 화면에서 실제 창 크기를 재서, 기기 기준(1280×400)이 꽉 차게 배율을 맞춘다.
+        해상도가 다르게 잡혀도(예: 2560×800) 글자가 쪼그라들거나 잘리지 않는다."""
         if self.cfg.get("screen_scale"):
-            return float(self.cfg["screen_scale"])
-        try:
-            mon = Gdk.Display.get_default().get_monitors().get_item(0)
-            geo = mon.get_geometry()
-            short = min(geo.width, geo.height)
-        except Exception:
-            return 1.0
-        sc = short / 400
-        return 1.0 if sc < 1.25 else round(sc * 2) / 2
+            return False
+        w, h = self.get_width(), self.get_height()
+        if w < 200 or h < 100:
+            return True                      # 아직 창 크기가 안 정해짐 → 조금 뒤 다시
+        sc = min(w / 1280, h / 400)
+        sc = max(0.5, int(sc * 2 + 1e-6) / 2)   # 0.5 단위로 내림: 절대 화면 밖으로 안 넘친다
+        if abs(sc - self.ui_scale) > 0.01:
+            self.ui_scale = sc
+            self._apply_style()
+            try:
+                if hasattr(self, "home_box"):
+                    self._render_home()          # 부팅 화면 뒤에 이미 그려 둔 첫 화면도 새 크기로
+                if self.stack.get_visible_child_name() == "menu" and self.menu_mode:
+                    self.show_menu(*self.menu_mode[:1], back=self.menu_back)
+            except Exception:
+                pass
+        return False
 
     def _device_scale(self):
         """이 컴퓨터 화면에서 기기 화면과 같은 실제 크기가 되려면 기기 픽셀 1개를 몇 픽셀로 그려야 하나."""

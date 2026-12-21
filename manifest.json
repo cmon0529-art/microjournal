@@ -1,8 +1,8 @@
 {
- "version": "2026.12.21-1",
- "notes": "해상도가 바뀌어 글자가 작아지는 문제 고침",
+ "version": "2026.12.21-2",
+ "notes": "화면 크기 맞춤: 실제 창 크기 기준",
  "files": {
-  "mj_editor.py": "a6e732c12bfe248280b32a3d05b2e15af7f409879768e82df142cbb984bb6a4e",
+  "mj_editor.py": "086aa07afe40d3937ee0c13dc4b58d658cbe8778981035a625b53fc3ebe2a1b4",
   "mj_scenario.py": "d3ffb45425613cba2d9ab0549f5cf9cbdf7079d64b32e2e4bd14afaaa55ae88b",
   "mj_import.py": "59f90b12d5d7d3f04d08ce8111a2ec92d6303c8809f6337de4f828afa7dca7e4",
   "mj_update.py": "51a931653e9bfad79e42f4394b747c4da226195b77bf468a0064c68b23552602",
